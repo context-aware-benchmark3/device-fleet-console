@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Users · FleetOps Console</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main>
+    <h1>Console users</h1>
+    <p class="subtitle">Administrators manage settings and accounts. Technicians operate devices in the field.</p>
+    <div class="notice" id="notice"></div>
+    <div class="card">
+      <h2>Add a user</h2>
+      <form class="inline" id="user-form">
+        <div><label for="fullName">Full name</label><input id="fullName" required></div>
+        <div><label for="email">Work email</label><input id="email" type="email" required></div>
+        <div>
+          <label for="role">Role</label>
+          <select id="role"><option value="technician">Technician</option><option value="administrator">Administrator</option></select>
+        </div>
+        <div><label for="password">Initial password</label><input id="password" type="password" minlength="8" required></div>
+        <button class="primary" type="submit">Create user</button>
+      </form>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Role</th><th>Created</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    async function load() {
+      const users = await api("/admin/api/users");
+      document.getElementById("rows").innerHTML = users.map((u) => `<tr><td>${u.id}</td><td>${escapeHtml(u.fullName)}</td><td>${escapeHtml(u.email)}</td><td><span class="badge ${u.role === "administrator" ? "blue" : "grey"}">${escapeHtml(u.role)}</span></td><td>${formatTime(u.createdAt)}</td></tr>`).join("");
+    }
+
+    document.getElementById("user-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await api("/admin/api/users", {
+          method: "POST",
+          body: {
+            fullName: document.getElementById("fullName").value,
+            email: document.getElementById("email").value,
+            role: document.getElementById("role").value,
+            password: document.getElementById("password").value,
+          },
+        });
+        showNotice("notice", "User created.", true);
+        event.target.reset();
+        await load();
+      } catch (err) {
+        showNotice("notice", err.message, false);
+      }
+    });
+
+    (async () => {
+      await loadShell("/users");
+      await load();
+    })();
+  </script>
+</body>
+</html>

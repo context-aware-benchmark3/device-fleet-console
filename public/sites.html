@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sites · FleetOps Console</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main>
+    <h1>Customer sites</h1>
+    <p class="subtitle">On-site contacts for field visits. The field sheet includes gate access codes for scheduled interventions.</p>
+    <div class="card">
+      <div class="actions" style="margin-bottom:14px">
+        <a href="/api/exports/sites"><button class="primary" type="button">Download field sheet (CSV)</button></a>
+      </div>
+      <table>
+        <thead><tr><th>Code</th><th>Site</th><th>Address</th><th>Contact</th><th>Phone</th><th>Devices</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    (async () => {
+      await loadShell("/sites");
+      const sites = await api("/api/sites");
+      document.getElementById("rows").innerHTML = sites.map((s) => `<tr><td>${escapeHtml(s.code)}</td><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.address)}</td><td>${escapeHtml(s.contactName)}</td><td>${escapeHtml(s.contactPhone)}</td><td>${s.deviceCount}</td></tr>`).join("");
+    })();
+  </script>
+</body>
+</html>

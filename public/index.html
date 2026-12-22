@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dashboard · FleetOps Console</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main>
+    <h1>Fleet overview</h1>
+    <p class="subtitle" id="threshold-note"></p>
+    <div class="grid">
+      <div class="card stat"><div class="label">Managed devices</div><div class="value" id="total">-</div></div>
+      <div class="card stat"><div class="label">Online</div><div class="value" id="online">-</div></div>
+      <div class="card stat"><div class="label">Offline</div><div class="value" id="offline">-</div></div>
+      <div class="card stat"><div class="label">Network isolated</div><div class="value" id="isolated">-</div></div>
+    </div>
+    <div class="card">
+      <h2>Devices needing attention</h2>
+      <table>
+        <thead><tr><th>Serial</th><th>Model</th><th>Site</th><th>Last seen</th><th>Status</th></tr></thead>
+        <tbody id="offline-rows"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Recent device commands</h2>
+      <table>
+        <thead><tr><th>#</th><th>Device</th><th>Command</th><th>Requested by</th><th>Status</th><th>Created</th></tr></thead>
+        <tbody id="command-rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    (async () => {
+      await loadShell("/");
+      const data = await api("/api/dashboard");
+      document.getElementById("total").textContent = data.totalDevices;
+      document.getElementById("online").textContent = data.onlineDevices;
+      document.getElementById("offline").textContent = data.offlineDevices.length;
+      document.getElementById("isolated").textContent = data.isolatedDevices;
+      document.getElementById("threshold-note").textContent = `Devices are reported offline after ${data.offlineAfterMinutes} minutes without a heartbeat.`;
+      document.getElementById("offline-rows").innerHTML = data.offlineDevices.length
+        ? data.offlineDevices.map((d) => `<tr><td><a href="/devices/view?serial=${encodeURIComponent(d.serial)}">${escapeHtml(d.serial)}</a></td><td>${escapeHtml(d.model)}</td><td>${escapeHtml(d.siteName)}</td><td>${formatTime(d.lastSeen)}</td><td>${statusBadge(d)}</td></tr>`).join("")
+        : '<tr><td colspan="5" class="muted">All active devices are reporting.</td></tr>';
+      document.getElementById("command-rows").innerHTML = data.recentCommands.map((c) => `<tr><td>${c.id}</td><td>${escapeHtml(c.serial)}</td><td>${escapeHtml(c.command)}</td><td>${escapeHtml(c.requestedBy)}</td><td><span class="badge blue">${escapeHtml(c.status)}</span></td><td>${formatTime(c.createdAt)}</td></tr>`).join("");
+    })();
+  </script>
+</body>
+</html>

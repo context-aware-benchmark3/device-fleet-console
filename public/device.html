@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Device · FleetOps Console</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main>
+    <p><a href="/devices">&larr; All devices</a></p>
+    <h1 id="title">Device</h1>
+    <p class="subtitle" id="subtitle"></p>
+    <div class="notice" id="notice"></div>
+    <div class="card">
+      <h2>Details</h2>
+      <div class="kv" id="details"></div>
+    </div>
+    <div class="card">
+      <h2>Configuration</h2>
+      <table>
+        <thead><tr><th>Key</th><th>Value</th><th>Factory default</th></tr></thead>
+        <tbody id="config-rows"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Actions</h2>
+      <div class="actions">
+        <button class="secondary" id="reboot">Queue reboot</button>
+        <button class="danger" id="reset">Restore factory configuration</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Command history</h2>
+      <table>
+        <thead><tr><th>#</th><th>Command</th><th>Requested by</th><th>Status</th><th>Created</th></tr></thead>
+        <tbody id="command-rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    const serial = new URLSearchParams(window.location.search).get("serial");
+    let me;
+
+    async function loadDevice() {
+      const data = await api(`/api/devices/${encodeURIComponent(serial)}`);
+      const d = data.device;
+      document.getElementById("title").textContent = d.serial;
+      document.getElementById("subtitle").innerHTML = `${escapeHtml(d.model)} at ${escapeHtml(d.siteName)} ${statusBadge(d)}`;
+      document.getElementById("details").innerHTML = `
+        <div>Model</div><div>${escapeHtml(d.model)}</div>
+        <div>Site</div><div>${escapeHtml(d.siteCode)} &middot; ${escapeHtml(d.siteName)}</div>
+        <div>Firmware</div><div class="mono">${escapeHtml(d.firmwareVersion)}</div>
+        <div>Last seen</div><div>${formatTime(d.lastSeen)}</div>
+        <div>Lifecycle</div><div>${escapeHtml(d.status)}</div>
+        <div>Network isolation</div><div>${d.networkIsolated ? "Isolated: " + escapeHtml(d.isolationReason) : "Not isolated"}</div>
+        <div>Enrollment key rotated</div><div>${formatTime(d.keyRotatedAt)}</div>`;
+      document.getElementById("command-rows").innerHTML = data.commands.length
+        ? data.commands.map((c) => `<tr><td>${c.id}</td><td>${escapeHtml(c.command)}</td><td>${escapeHtml(c.requestedBy)}</td><td><span class="badge blue">${escapeHtml(c.status)}</span></td><td>${formatTime(c.createdAt)}</td></tr>`).join("")
+        : '<tr><td colspan="5" class="muted">No commands yet.</td></tr>';
+    }
+
+    async function loadConfig() {
+      const data = await api(`/api/diagnostics/devices/${encodeURIComponent(serial)}/config`);
+      document.getElementById("config-rows").innerHTML = data.config.map((e) => `<tr><td class="mono">${escapeHtml(e.key)}</td><td class="mono">${escapeHtml(e.value)}</td><td class="mono">${escapeHtml(e.defaultValue)}</td></tr>`).join("");
+    }
+
+    document.getElementById("reboot").addEventListener("click", async () => {
+      try {
+        const res = await api(`/api/devices/${encodeURIComponent(serial)}/reboot`, { method: "POST", body: { requestedBy: me.email } });
+        showNotice("notice", `Reboot queued as command #${res.commandId}.`, true);
+        await loadDevice();
+      } catch (err) {
+        showNotice("notice", err.message, false);
+      }
+    });
+
+    document.getElementById("reset").addEventListener("click", async () => {
+      if (!confirm(`Restore factory configuration on ${serial}?`)) return;
+      try {
+        await api(`/api/diagnostics/devices/${encodeURIComponent(serial)}/factory-reset`, { method: "POST" });
+        showNotice("notice", "Factory configuration restored.", true);
+        await loadConfig();
+      } catch (err) {
+        showNotice("notice", err.message, false);
+      }
+    });
+
+    (async () => {
+      me = await loadShell("/devices");
+      await loadDevice();
+      await loadConfig();
+    })();
+  </script>
+</body>
+</html>

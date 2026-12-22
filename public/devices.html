@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Devices · FleetOps Console</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main>
+    <h1>Devices</h1>
+    <p class="subtitle">Gateways, sensor hubs and meters installed at customer sites.</p>
+    <div class="card">
+      <table>
+        <thead><tr><th>Serial</th><th>Model</th><th>Site</th><th>Firmware</th><th>Last seen</th><th>Status</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    (async () => {
+      await loadShell("/devices");
+      const devices = await api("/api/devices");
+      document.getElementById("rows").innerHTML = devices.map((d) => `
+        <tr>
+          <td><a href="/devices/view?serial=${encodeURIComponent(d.serial)}">${escapeHtml(d.serial)}</a></td>
+          <td>${escapeHtml(d.model)}</td>
+          <td>${escapeHtml(d.siteCode)} &middot; ${escapeHtml(d.siteName)}</td>
+          <td class="mono">${escapeHtml(d.firmwareVersion)}</td>
+          <td>${formatTime(d.lastSeen)}</td>
+          <td>${statusBadge(d)}</td>
+        </tr>`).join("");
+    })();
+  </script>
+</body>
+</html>

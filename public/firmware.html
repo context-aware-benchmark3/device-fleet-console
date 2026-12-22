@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Firmware · FleetOps Console</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main>
+    <h1>Firmware</h1>
+    <p class="subtitle" id="channel-note"></p>
+    <div class="notice" id="notice"></div>
+    <div class="card">
+      <h2>Available releases</h2>
+      <table>
+        <thead><tr><th>Version</th><th>Model</th><th>Channel</th><th>Notes</th></tr></thead>
+        <tbody id="release-rows"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Start a rollout</h2>
+      <form class="inline" id="rollout-form">
+        <div>
+          <label for="release">Release</label>
+          <select id="release"></select>
+        </div>
+        <button class="primary" type="submit">Deploy to all active devices of this model</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Rollout history</h2>
+      <table>
+        <thead><tr><th>#</th><th>Version</th><th>Model</th><th>Devices</th><th>Status</th><th>Requested by</th><th>Created</th></tr></thead>
+        <tbody id="rollout-rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    let me;
+
+    async function load() {
+      const data = await api("/api/firmware/releases");
+      document.getElementById("channel-note").textContent = data.channel === "beta"
+        ? "Release channel: beta. Stable and pre-release builds are offered."
+        : "Release channel: stable. Only stable builds are offered.";
+      document.getElementById("release-rows").innerHTML = data.releases.map((r) => `<tr><td class="mono">${escapeHtml(r.version)}</td><td>${escapeHtml(r.model)}</td><td><span class="badge ${r.channel === "stable" ? "green" : "amber"}">${escapeHtml(r.channel)}</span></td><td>${escapeHtml(r.notes)}</td></tr>`).join("");
+      document.getElementById("release").innerHTML = data.releases.map((r) => `<option value="${r.id}">${escapeHtml(r.model)} ${escapeHtml(r.version)}</option>`).join("");
+      const rollouts = await api("/api/firmware/rollouts");
+      document.getElementById("rollout-rows").innerHTML = rollouts.length
+        ? rollouts.map((r) => `<tr><td>${r.id}</td><td class="mono">${escapeHtml(r.version)}</td><td>${escapeHtml(r.model)}</td><td>${r.targetCount}</td><td><span class="badge blue">${escapeHtml(r.status)}</span></td><td>${escapeHtml(r.requestedBy)}</td><td>${formatTime(r.createdAt)}</td></tr>`).join("")
+        : '<tr><td colspan="7" class="muted">No rollouts yet.</td></tr>';
+    }
+
+    document.getElementById("rollout-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const res = await api("/api/firmware/rollouts", { method: "POST", body: { releaseId: Number(document.getElementById("release").value), requestedBy: me.email } });
+        showNotice("notice", `Rollout #${res.rolloutId} deployed ${res.version} to ${res.targetCount} ${res.model} devices.`, true);
+        await load();
+      } catch (err) {
+        showNotice("notice", err.message, false);
+      }
+    });
+
+    (async () => {
+      me = await loadShell("/firmware");
+      await load();
+    })();
+  </script>
+</body>
+</html>
